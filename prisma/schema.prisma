@@ -1,0 +1,225 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// AXIE ORIGINS CARD DATABASE
+// ============================================
+
+// Axie Classes
+model AxieClass {
+  id          String   @id @default(cuid())
+  name        String   @unique  // Plant, Aquatic, Beast, Bird, Bug, Dusk, Dawn, Mech, Reptile
+  namePt      String?           // Planta, Aquático, etc.
+  role        String?           // Tank, Attacker, Support, Hybrid
+  position    String?           // Front, Middle, Back
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  parts       AxiePart[]
+  cards       Card[]
+}
+
+// Axie Parts (6 parts per Axie)
+model AxiePart {
+  id            String   @id @default(cuid())
+  partId        String   @unique  // ex: mouth-nut-cracker, eyes-papi
+  name          String             // Nut Cracker, Papi
+  namePt        String?            // Quebra Nozes
+  type          String             // mouth, eyes, ears, horn, back, tail
+  typePt        String?            // boca, olhos, orelhas, chifre, costas, rabo
+  classId       String?
+  cardId        String?            // Reference to the card this part gives
+  
+  // Card stats (Origins)
+  energy        Int?               // Energy cost
+  attack        Int?               // Attack value
+  defense       Int?               // Defense/Shield value
+  description   String?            // Card ability description
+  
+  // Metadata
+  imageUrl      String?
+  rarity        String?            // Common, Rare, Epic, etc.
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  class         AxieClass? @relation(fields: [classId], references: [id])
+  card          Card?     @relation(fields: [cardId], references: [id])
+  
+  @@index([type])
+  @@index([classId])
+  @@index([name])
+}
+
+// Cards (Origins) - Each part gives a card
+model Card {
+  id            String   @id @default(cuid())
+  cardId        String   @unique  // Same as partId
+  name          String
+  namePt        String?
+  
+  // Card Stats
+  energy        Int
+  attack        Int     @default(0)
+  defense       Int     @default(0)
+  
+  // Card Abilities
+  abilityType   String?            // Attack, Defense, Utility, etc.
+  description   String?
+  effectDetails String?            // JSON with detailed effects
+  
+  // Class and Part relationship
+  classId       String?
+  partType      String?            // mouth, eyes, etc.
+  
+  // Evolution
+  hasEvolution  Boolean  @default(false)
+  evolutionData String?            // JSON with evolution bonuses
+  
+  // Metadata
+  imageUrl      String?
+  rarity        String?
+  metaScore     Float?             // Meta relevance score
+  usageRate     Float?             // Usage percentage in current meta
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  class         AxieClass? @relation(fields: [classId], references: [id])
+  parts         AxiePart[]
+  
+  @@index([classId])
+  @@index([energy])
+  @@index([metaScore])
+}
+
+// Runes (Origins power-ups)
+model Rune {
+  id            String   @id @default(cuid())
+  runeId        String   @unique
+  name          String
+  namePt        String?
+  
+  // Rune effects
+  effectType    String?            // Buff, Passive, etc.
+  description   String?
+  effectDetails String?            // JSON with detailed effects
+  
+  // Rarity and Stats
+  rarity        String?
+  tier          Int?
+  
+  // Metadata
+  imageUrl      String?
+  contractAddr  String?
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// Charms (Origins power-ups)
+model Charm {
+  id            String   @id @default(cuid())
+  charmId       String   @unique
+  name          String
+  namePt        String?
+  
+  // Charm effects
+  effectType    String?
+  description   String?
+  effectDetails String?
+  
+  // Rarity and Stats
+  rarity        String?
+  tier          Int?
+  
+  // Metadata
+  imageUrl      String?
+  contractAddr  String?
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// User's tracked accounts
+model TrackedAccount {
+  id            String   @id @default(cuid())
+  roninAddress  String   @unique
+  nickname      String?
+  lastScan      DateTime?
+  axieCount     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  axies         TrackedAxie[]
+}
+
+// Tracked Axies per account
+model TrackedAxie {
+  id            String   @id @default(cuid())
+  axieId        String   @unique
+  accountId     String
+  
+  // Basic Info
+  name          String?
+  classId       String?
+  stage         Int      @default(1)
+  
+  // Stats
+  hp            Int?
+  speed         Int?
+  skill         Int?
+  morale        Int?
+  
+  // Parts
+  mouthPart     String?
+  eyesPart      String?
+  earsPart      String?
+  hornPart      String?
+  backPart      String?
+  tailPart      String?
+  
+  // Image
+  imageUrl      String?
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  account       TrackedAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  
+  @@index([accountId])
+  @@index([classId])
+}
+
+// Team compositions
+model TeamComposition {
+  id            String   @id @default(cuid())
+  name          String?
+  description   String?
+  
+  // Axies in team (store axie IDs as JSON)
+  axie1Id       String?
+  axie2Id       String?
+  axie3Id       String?
+  
+  // Strategy notes
+  strategy      String?
+  synergies     String?   // JSON
+  
+  // Performance
+  winRate       Float?
+  gamesPlayed   Int      @default(0)
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
